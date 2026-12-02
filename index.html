@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Cookbook</title>
+<style>
+  :root {
+    --paper: #f7f1e5;
+    --card: #fffdf8;
+    --ink: #3b2f2a;
+    --muted: #8a7a6e;
+    --accent: #b5532f;
+    --accent-dark: #8f3f22;
+    --sage: #6f8a6a;
+    --line: #e4d9c6;
+    --shadow: 0 2px 6px rgba(59,47,42,.08), 0 8px 24px rgba(59,47,42,.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; margin: 0; }
+  header { text-align: center; padding: 2.5rem 1rem 1rem; }
+  header h1 { font-size: 2.6rem; letter-spacing: .5px; }
+  header p { color: var(--muted); font-style: italic; margin: .25rem 0 0; font-family: Georgia, serif; }
+  .toolbar {
+    max-width: 960px; margin: 1.5rem auto 0; padding: 0 1rem;
+    display: flex; gap: .75rem; flex-wrap: wrap;
+  }
+  .toolbar input[type=search] { flex: 1 1 240px; }
+  input, textarea, button { font: inherit; }
+  input[type=search], .field input, .field textarea {
+    width: 100%; padding: .6rem .8rem; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; color: var(--ink);
+  }
+  input:focus, textarea:focus, button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px;
+  }
+  .btn {
+    border: 0; border-radius: 8px; padding: .6rem 1.1rem; cursor: pointer;
+    background: var(--accent); color: #fff; font-weight: 600;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.ghost:hover { background: var(--line); }
+  .filters { max-width: 960px; margin: .75rem auto 0; padding: 0 1rem; display: flex; gap: .4rem; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--line); background: transparent; color: var(--ink);
+    border-radius: 999px; padding: .2rem .8rem; cursor: pointer; font-size: .85rem;
+  }
+  .chip:hover { background: var(--line); }
+  .chip.active { background: var(--sage); border-color: var(--sage); color: #fff; }
+  main { max-width: 960px; margin: 1.5rem auto 3rem; padding: 0 1rem; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
+  .card {
+    background: var(--card); border-radius: 10px; box-shadow: var(--shadow);
+    border-top: 5px solid var(--accent); padding: 1.1rem 1.2rem; cursor: pointer;
+    transition: transform .15s, box-shadow .15s; display: flex; flex-direction: column; gap: .6rem;
+  }
+  .card:hover { transform: translateY(-3px); }
+  .card:nth-child(3n+2) { border-top-color: var(--sage); }
+  .card:nth-child(3n) { border-top-color: #c9a24b; }
+  .card h2 { font-size: 1.3rem; }
+  .time { font-size: .85rem; color: var(--muted); }
+  .tags { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .tag { background: #efe6d3; color: var(--ink); border-radius: 999px; padding: .1rem .6rem; font-size: .78rem; }
+  .preview { color: var(--muted); font-size: .9rem; margin: 0; }
+  .empty { text-align: center; color: var(--muted); font-family: Georgia, serif; font-style: italic; padding: 3rem 0; }
+  dialog {
+    border: 0; border-radius: 12px; padding: 1.5rem; width: min(560px, 94vw);
+    background: var(--card); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.3);
+    max-height: 90vh;
+  }
+  dialog::backdrop { background: rgba(59,47,42,.5); }
+  dialog h2 { margin-bottom: 1rem; }
+  .field { margin-bottom: .9rem; }
+  .field label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
+  .field small { color: var(--muted); font-weight: 400; }
+  .field textarea { min-height: 90px; resize: vertical; }
+  .tagpick { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
+  .actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
+  .error { color: #b00020; font-size: .85rem; min-height: 1.2em; }
+  .detail h3 { margin: 1rem 0 .3rem; font-size: 1.1rem; color: var(--accent-dark); }
+  .detail ul, .detail ol { margin: 0; padding-left: 1.4rem; }
+  .detail li { margin-bottom: .3rem; }
+  @media (max-width: 600px) {
+    header h1 { font-size: 2rem; }
+    #grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>My Cookbook</h1>
+  <p>Recipes worth keeping</p>
+</header>
+
+<div class="toolbar">
+  <input type="search" id="search" placeholder="Search by name or tag…" aria-label="Search recipes">
+  <button class="btn ghost" id="exportBtn">Export to file</button>
+  <button class="btn" id="addBtn">+ Add recipe</button>
+</div>
+<div class="filters" id="filters" aria-label="Filter by tag"></div>
+
+<main><div id="grid"></div></main>
+
+<dialog id="formDlg">
+  <form id="form" method="dialog" novalidate>
+    <h2 id="formTitle">New recipe</h2>
+    <div class="field"><label for="title">Title</label><input id="title" required></div>
+    <div class="field"><label for="ingredients">Ingredients <small>(one per line)</small></label><textarea id="ingredients"></textarea></div>
+    <div class="field"><label for="steps">Steps <small>(one per line)</small></label><textarea id="steps"></textarea></div>
+    <div class="field"><label for="cookTime">Cook time <small>(minutes)</small></label><input id="cookTime" type="number" min="0" step="1"></div>
+    <div class="field"><label for="temperature">Cooking temperature <small>(optional, e.g. 180°C, 350°F)</small></label><input id="temperature"></div>
+    <div class="field">
+      <label>Tags</label>
+      <div class="tagpick" id="tagpick"></div>
+      <input id="customTags" placeholder="Other tags, comma separated">
+    </div>
+    <div class="error" id="error" role="alert"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn">Save recipe</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="exportDlg">
+  <form id="exportForm" method="dialog" novalidate>
+    <h2>Export to file</h2>
+    <p id="exportInfo" style="margin-top:0;color:var(--muted)"></p>
+    <div class="field"><label for="fileName">File name</label><input id="fileName" value="recipes.txt"></div>
+    <p id="exportHint" style="font-size:.85rem;color:var(--muted)"></p>
+    <div class="error" id="exportError" role="alert"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="exportCancel">Cancel</button>
+      <button type="submit" class="btn" id="exportSave">Choose location &amp; save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="detailDlg"><div class="detail" id="detail"></div></dialog>
+
+<script>
+(function () {
+  const KEY = 'recipe-organizer.v1';
+  const PRESETS = ['breakfast', 'lunch', 'dinner', 'dessert', 'vegetarian', 'vegan', 'quick'];
+  const $ = id => document.getElementById(id);
+
+  const SAMPLES = [
+    { title: 'Fluffy Pancakes', ingredients: ['1 1/2 cups flour', '1 tbsp sugar', '1 tbsp baking powder', '1 cup milk', '1 egg', '3 tbsp melted butter'],
+      steps: ['Whisk the dry ingredients together.', 'Mix in milk, egg and butter until just combined.', 'Cook ladlefuls on a hot greased pan until golden on both sides.'],
+      cookTime: 20, tags: ['breakfast', 'vegetarian', 'quick'] },
+    { title: 'Tomato Basil Pasta', ingredients: ['200 g spaghetti', '2 cups chopped tomatoes', '2 cloves garlic', 'Handful of basil', 'Olive oil', 'Salt'],
+      steps: ['Boil the pasta in salted water.', 'Sauté garlic in olive oil, add tomatoes and simmer 10 minutes.', 'Toss with pasta and fresh basil.'],
+      cookTime: 25, tags: ['dinner', 'vegetarian'] }
+  ];
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw === null) {
+        const seeded = SAMPLES.map(s => ({ ...s, id: uid(), createdAt: Date.now() }));
+        localStorage.setItem(KEY, JSON.stringify(seeded));
+        return seeded;
+      }
+      const data = JSON.parse(raw);
+      return Array.isArray(data) ? data : [];
+    } catch (e) { return []; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(recipes)); } catch (e) { alert('Could not save: browser storage unavailable or full.'); }
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  let recipes = load();
+  let query = '';
+  let activeTag = '';
+
+  function matches(r, q) {
+    if (activeTag && !r.tags.includes(activeTag)) return false;
+    q = q.trim().toLowerCase();
+    if (!q) return true;
+    return r.title.toLowerCase().includes(q) || r.tags.some(t => t.includes(q));
+  }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function timeText(m) { return m ? m + ' min' : 'Time not set'; }
+  function metaText(r) {
+    return '⏱ ' + timeText(r.cookTime) + (r.temperature ? '  ·  🌡 ' + r.temperature : '');
+  }
+
+  function renderFilters() {
+    const box = $('filters');
+    box.replaceChildren();
+    const tags = [...new Set(recipes.flatMap(r => r.tags))].sort();
+    if (activeTag && !tags.includes(activeTag)) activeTag = '';
+    tags.forEach(t => {
+      const b = el('button', 'chip' + (t === activeTag ? ' active' : ''), t);
+      b.type = 'button';
+      b.onclick = () => { activeTag = activeTag === t ? '' : t; render(); };
+      box.append(b);
+    });
+  }
+
+  function render() {
+    renderFilters();
+    const grid = $('grid');
+    grid.replaceChildren();
+    const list = recipes.filter(r => matches(r, query));
+    if (!list.length) {
+      grid.append(el('p', 'empty', recipes.length ? 'No recipes match your search.' : 'Your cookbook is empty. Add your first recipe!'));
+      grid.firstChild.style.gridColumn = '1 / -1';
+      return;
+    }
+    list.forEach(r => {
+      const c = el('article', 'card');
+      c.tabIndex = 0;
+      c.append(el('h2', '', r.title), el('div', 'time', metaText(r)));
+      const tg = el('div', 'tags');
+      r.tags.forEach(t => tg.append(el('span', 'tag', t)));
+      c.append(tg);
+      const pv = r.ingredients.slice(0, 3).join(', ') + (r.ingredients.length > 3 ? '…' : '');
+      if (pv) c.append(el('p', 'preview', pv));
+      const open = () => showDetail(r);
+      c.onclick = open;
+      c.onkeydown = e => { if (e.key === 'Enter') open(); };
+      grid.append(c);
+    });
+  }
+
+  function showDetail(r) {
+    const d = $('detail');
+    d.replaceChildren();
+    d.append(el('h2', '', r.title), el('div', 'time', metaText(r)));
+    const tg = el('div', 'tags');
+    tg.style.marginTop = '.5rem';
+    r.tags.forEach(t => tg.append(el('span', 'tag', t)));
+    d.append(tg);
+    d.append(el('h3', '', 'Ingredients'));
+    const ul = el('ul');
+    r.ingredients.forEach(i => ul.append(el('li', '', i)));
+    d.append(ul);
+    d.append(el('h3', '', 'Steps'));
+    const ol = el('ol');
+    r.steps.forEach(s => ol.append(el('li', '', s)));
+    d.append(ol);
+    const act = el('div', 'actions');
+    const del = el('button', 'btn ghost', 'Delete');
+    del.onclick = () => {
+      if (confirm('Delete "' + r.title + '"?')) {
+        recipes = recipes.filter(x => x.id !== r.id);
+        save(); $('detailDlg').close(); render();
+      }
+    };
+    const edit = el('button', 'btn ghost', 'Edit');
+    edit.onclick = () => { $('detailDlg').close(); openForm(r); };
+    const close = el('button', 'btn', 'Close');
+    close.onclick = () => $('detailDlg').close();
+    act.append(del, edit, close);
+    d.append(act);
+    $('detailDlg').showModal();
+  }
+
+  // Form
+  function buildPicker() {
+    const box = $('tagpick');
+    box.replaceChildren();
+    PRESETS.forEach(t => {
+      const b = el('button', 'chip', t);
+      b.type = 'button';
+      b.onclick = () => b.classList.toggle('active');
+      box.append(b);
+    });
+  }
+  const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
+
+  let editingId = null;
+  function openForm(r) {
+    editingId = r ? r.id : null;
+    $('form').reset(); $('error').textContent = ''; buildPicker();
+    $('formTitle').textContent = r ? 'Edit recipe' : 'New recipe';
+    if (r) {
+      $('title').value = r.title;
+      $('ingredients').value = r.ingredients.join('\n');
+      $('steps').value = r.steps.join('\n');
+      $('cookTime').value = r.cookTime || '';
+      $('temperature').value = r.temperature || '';
+      $('tagpick').querySelectorAll('.chip').forEach(b => {
+        if (r.tags.includes(b.textContent)) b.classList.add('active');
+      });
+      $('customTags').value = r.tags.filter(t => !PRESETS.includes(t)).join(', ');
+    }
+    $('formDlg').showModal(); $('title').focus();
+  }
+  $('addBtn').onclick = () => openForm(null);
+  $('cancelBtn').onclick = () => $('formDlg').close();
+  $('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const title = $('title').value.trim();
+    const time = $('cookTime').value === '' ? 0 : Number($('cookTime').value);
+    if (!title) { $('error').textContent = 'Please enter a title.'; return; }
+    if (!(time >= 0)) { $('error').textContent = 'Cook time must be 0 or more.'; return; }
+    const picked = [...$('tagpick').querySelectorAll('.active')].map(b => b.textContent);
+    const custom = $('customTags').value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+    const data = {
+      title, ingredients: lines($('ingredients').value), steps: lines($('steps').value),
+      cookTime: Math.round(time), temperature: $('temperature').value.trim(), tags: [...new Set([...picked, ...custom])]
+    };
+    const existing = editingId && recipes.find(x => x.id === editingId);
+    if (existing) Object.assign(existing, data);
+    else recipes.unshift({ id: uid(), createdAt: Date.now(), ...data });
+    save(); $('formDlg').close(); render();
+  });
+
+  // Export (all recipes, plain text, one recipe line = one file line)
+  function toText() {
+    return recipes.map(r => [
+      r.title,
+      'Cook time: ' + (r.cookTime ? r.cookTime + ' min' : 'not set'),
+      'Cooking temperature: ' + (r.temperature || 'not set'),
+      'Tags: ' + r.tags.join(', '),
+      'Ingredients:', ...r.ingredients.map(i => '- ' + i),
+      'Steps:', ...r.steps.map(s => '- ' + s)
+    ].join('\n')).join('\n\n') + '\n';
+  }
+  const canPick = typeof window.showSaveFilePicker === 'function';
+
+  $('exportBtn').onclick = () => {
+    $('exportError').textContent = '';
+    $('exportInfo').textContent = recipes.length
+      ? 'Exports all ' + recipes.length + ' recipe' + (recipes.length === 1 ? '' : 's') + ' as plain text.'
+      : 'There are no recipes to export yet.';
+    $('exportSave').disabled = !recipes.length;
+    $('exportHint').textContent = canPick
+      ? 'A save dialog will let you pick the folder.'
+      : 'This browser can’t choose a folder; the file goes to your default Downloads folder.';
+    $('exportDlg').showModal();
+  };
+  $('exportCancel').onclick = () => $('exportDlg').close();
+  $('exportForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    let name = $('fileName').value.trim().replace(/[\\/:*?"<>|]/g, '_');
+    if (!name) { $('exportError').textContent = 'Please enter a file name.'; return; }
+    if (!/\.txt$/i.test(name)) name += '.txt';
+    const text = toText();
+    try {
+      if (canPick) {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: name,
+          types: [{ description: 'Text file', accept: { 'text/plain': ['.txt'] } }]
+        });
+        const w = await handle.createWritable();
+        await w.write(text);
+        await w.close();
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+        a.download = name;
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      $('exportDlg').close();
+    } catch (err) {
+      if (err.name !== 'AbortError') $('exportError').textContent = 'Could not save: ' + err.message;
+    }
+  });
+
+  $('search').addEventListener('input', e => { query = e.target.value; render(); });
+  render();
+})();
+</script>
+</body>
+</html>
